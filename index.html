@@ -2,11 +2,11 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Ангелина</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&display=swap" rel="stylesheet">
   <style>
     * {
       margin: 0;
@@ -14,168 +14,422 @@
       box-sizing: border-box;
     }
 
-    body {
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle at 50% 35%, #23262e 0%, #111318 75%);
-      color: #f8f6f2;
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      overflow: hidden;
-      padding: 24px;
-    }
-
-    .card {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 28px;
-      animation: fadeIn 1.4s ease-out forwards;
-    }
-
-    .bouquet-wrap {
-      position: relative;
-      width: min(360px, 82vw);
-      filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.55));
-      animation: float 5s ease-in-out infinite;
-    }
-
-    .bouquet-wrap svg {
+    html, body {
       width: 100%;
-      height: auto;
+      height: 100%;
+      overflow: hidden;
+      background: #0b0312;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    canvas {
       display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
     }
 
     .name {
-      font-size: clamp(2.6rem, 7vw, 4.2rem);
+      position: fixed;
+      bottom: clamp(22px, 5vh, 46px);
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(2.1rem, 5.5vw, 3.6rem);
       font-weight: 400;
-      letter-spacing: 0.14em;
-      color: #fbf9f5;
-      text-shadow: 0 4px 24px rgba(255, 255, 255, 0.14);
-      user-select: none;
-    }
-
-    @keyframes float {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-8px); }
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(14px); }
-      to { opacity: 1; transform: translateY(0); }
+      letter-spacing: 0.22em;
+      color: #f8f5ff;
+      text-shadow:
+        0 0 18px rgba(255, 255, 255, 0.45),
+        0 0 38px rgba(180, 150, 255, 0.25);
+      pointer-events: none;
+      white-space: nowrap;
+      padding-left: 0.22em;
     }
   </style>
 </head>
 <body>
-  <main class="card">
-    <div class="bouquet-wrap" aria-label="Букет белых роз">
-      <svg viewBox="0 0 400 440" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <radialGradient id="roseGrad" cx="45%" cy="35%" r="65%">
-            <stop offset="0%" stop-color="#ffffff"/>
-            <stop offset="65%" stop-color="#f3efe8"/>
-            <stop offset="100%" stop-color="#d8d1c5"/>
-          </radialGradient>
-          <radialGradient id="roseInner" cx="50%" cy="40%" r="60%">
-            <stop offset="0%" stop-color="#ffffff"/>
-            <stop offset="100%" stop-color="#e5ded3"/>
-          </radialGradient>
-          <linearGradient id="leafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#4e7355"/>
-            <stop offset="100%" stop-color="#27402d"/>
-          </linearGradient>
-          <linearGradient id="wrapGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#ebe5dc"/>
-            <stop offset="100%" stop-color="#c9bfb1"/>
-          </linearGradient>
-          <linearGradient id="ribbonGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#d9d2c7"/>
-            <stop offset="50%" stop-color="#ffffff"/>
-            <stop offset="100%" stop-color="#cfc7ba"/>
-          </linearGradient>
-        </defs>
+  <canvas id="scene"></canvas>
+  <div class="name">Ангелина</div>
 
-        <!-- Листья на заднем плане -->
-        <g opacity="0.95">
-          <path d="M125 225 C75 205, 55 160, 82 130 C112 145, 138 182, 145 220 Z" fill="url(#leafGrad)"/>
-          <path d="M275 225 C325 205, 345 160, 318 130 C288 145, 262 182, 255 220 Z" fill="url(#leafGrad)"/>
-          <path d="M150 180 C110 130, 108 82, 145 65 C168 95, 174 140, 170 178 Z" fill="url(#leafGrad)"/>
-          <path d="M250 180 C290 130, 292 82, 255 65 C232 95, 226 140, 230 178 Z" fill="url(#leafGrad)"/>
-          <path d="M200 155 C175 105, 185 52, 200 38 C215 52, 225 105, 200 155 Z" fill="url(#leafGrad)"/>
-        </g>
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
 
-        <!-- Стебли -->
-        <g stroke="#34523b" stroke-width="5" stroke-linecap="round">
-          <line x1="200" y1="145" x2="200" y2="385"/>
-          <line x1="145" y1="165" x2="195" y2="380"/>
-          <line x1="255" y1="165" x2="205" y2="380"/>
-          <line x1="120" y1="215" x2="192" y2="375"/>
-          <line x1="280" y1="215" x2="208" y2="375"/>
-        </g>
+    const CHARS = ' .,:;+*?%S#@';
+    const points = [];
+    const stars = [];
 
-        <!-- Упаковка букета -->
-        <path d="M108 228 L200 405 L292 228 L242 252 L200 238 L158 252 Z" fill="url(#wrapGrad)" stroke="#ded7cc" stroke-width="1.5"/>
-        <path d="M132 240 L200 405 L268 240" fill="rgba(0,0,0,0.06)"/>
+    // Генерация звёзд на фоне
+    for (let i = 0; i < 90; i++) {
+      stars.push({
+        x: Math.random(),
+        y: Math.random(),
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.8 + Math.random() * 1.8,
+        char: Math.random() > 0.7 ? '+' : '.'
+      });
+    }
 
-        <!-- Белые розы (шаблон через группу) -->
-        <!-- Верхняя центральная роза -->
-        <g transform="translate(200, 125)">
-          <circle r="44" fill="url(#roseGrad)"/>
-          <path d="M-32 -12 C-28 -36, 12 -42, 30 -18 C40 2, 26 32, -2 36 C-30 34, -40 8, -32 -12 Z" fill="url(#roseInner)" stroke="#dfd8cc" stroke-width="1.2"/>
-          <path d="M-20 -6 C-16 -24, 12 -26, 20 -10 C26 6, 14 22, -4 22 C-20 20, -26 6, -20 -6 Z" fill="#ffffff" stroke="#e3dcd0" stroke-width="1.2"/>
-          <path d="M-10 -2 C-8 -13, 8 -14, 11 -4 C13 6, 4 12, -5 10 C-11 8, -12 2, -10 -2 Z" fill="#f7f4ee" stroke="#dcd4c7" stroke-width="1.1"/>
-        </g>
+    // Вспомогательная функция поворота точки
+    function rotatePoint(x, y, z, rx, ry, rz) {
+      let y1 = y * Math.cos(rx) - z * Math.sin(rx);
+      let z1 = y * Math.sin(rx) + z * Math.cos(rx);
+      let x2 = x * Math.cos(ry) + z1 * Math.sin(ry);
+      let z2 = -x * Math.sin(ry) + z1 * Math.cos(ry);
+      let x3 = x2 * Math.cos(rz) - y1 * Math.sin(rz);
+      let y3 = x2 * Math.sin(rz) + y1 * Math.cos(rz);
+      return [x3, y3, z2];
+    }
 
-        <!-- Левая верхняя роза -->
-        <g transform="translate(142, 162) scale(0.92)">
-          <circle r="44" fill="url(#roseGrad)"/>
-          <path d="M-32 -12 C-28 -36, 12 -42, 30 -18 C40 2, 26 32, -2 36 C-30 34, -40 8, -32 -12 Z" fill="url(#roseInner)" stroke="#dfd8cc" stroke-width="1.2"/>
-          <path d="M-20 -6 C-16 -24, 12 -26, 20 -10 C26 6, 14 22, -4 22 C-20 20, -26 6, -20 -6 Z" fill="#ffffff" stroke="#e3dcd0" stroke-width="1.2"/>
-          <path d="M-10 -2 C-8 -13, 8 -14, 11 -4 C13 6, 4 12, -5 10 C-11 8, -12 2, -10 -2 Z" fill="#f7f4ee" stroke="#dcd4c7" stroke-width="1.1"/>
-        </g>
+    // Генерация одной детализированной 3D-розы
+    function addRose(cx, cy, cz, scale, tiltX, tiltZ) {
+      const layers = 6;
+      for (let l = 0; l < layers; l++) {
+        const layerT = l / (layers - 1);
+        const petalsInLayer = 5 + l;
+        const stepsTheta = 68 + l * 16;
+        const stepsV = 12;
 
-        <!-- Правая верхняя роза -->
-        <g transform="translate(258, 162) scale(0.92)">
-          <circle r="44" fill="url(#roseGrad)"/>
-          <path d="M-32 -12 C-28 -36, 12 -42, 30 -18 C40 2, 26 32, -2 36 C-30 34, -40 8, -32 -12 Z" fill="url(#roseInner)" stroke="#dfd8cc" stroke-width="1.2"/>
-          <path d="M-20 -6 C-16 -24, 12 -26, 20 -10 C26 6, 14 22, -4 22 C-20 20, -26 6, -20 -6 Z" fill="#ffffff" stroke="#e3dcd0" stroke-width="1.2"/>
-          <path d="M-10 -2 C-8 -13, 8 -14, 11 -4 C13 6, 4 12, -5 10 C-11 8, -12 2, -10 -2 Z" fill="#f7f4ee" stroke="#dcd4c7" stroke-width="1.1"/>
-        </g>
+        for (let i = 0; i < stepsTheta; i++) {
+          const theta = (i / stepsTheta) * Math.PI * 2;
+          const petalWave = Math.sin(theta * petalsInLayer * 0.5 + l * 1.7);
+          const edgeFold = Math.pow(Math.abs(petalWave), 0.75);
 
-        <!-- Левая нижняя роза -->
-        <g transform="translate(128, 218) scale(0.86)">
-          <circle r="44" fill="url(#roseGrad)"/>
-          <path d="M-32 -12 C-28 -36, 12 -42, 30 -18 C40 2, 26 32, -2 36 C-30 34, -40 8, -32 -12 Z" fill="url(#roseInner)" stroke="#dfd8cc" stroke-width="1.2"/>
-          <path d="M-20 -6 C-16 -24, 12 -26, 20 -10 C26 6, 14 22, -4 22 C-20 20, -26 6, -20 -6 Z" fill="#ffffff" stroke="#e3dcd0" stroke-width="1.2"/>
-          <path d="M-10 -2 C-8 -13, 8 -14, 11 -4 C13 6, 4 12, -5 10 C-11 8, -12 2, -10 -2 Z" fill="#f7f4ee" stroke="#dcd4c7" stroke-width="1.1"/>
-        </g>
+          for (let j = 0; j < stepsV; j++) {
+            const v = j / (stepsV - 1); // 0 = основание, 1 = край лепестка
 
-        <!-- Правая нижняя роза -->
-        <g transform="translate(272, 218) scale(0.86)">
-          <circle r="44" fill="url(#roseGrad)"/>
-          <path d="M-32 -12 C-28 -36, 12 -42, 30 -18 C40 2, 26 32, -2 36 C-30 34, -40 8, -32 -12 Z" fill="url(#roseInner)" stroke="#dfd8cc" stroke-width="1.2"/>
-          <path d="M-20 -6 C-16 -24, 12 -26, 20 -10 C26 6, 14 22, -4 22 C-20 20, -26 6, -20 -6 Z" fill="#ffffff" stroke="#e3dcd0" stroke-width="1.2"/>
-          <path d="M-10 -2 C-8 -13, 8 -14, 11 -4 C13 6, 4 12, -5 10 C-11 8, -12 2, -10 -2 Z" fill="#f7f4ee" stroke="#dcd4c7" stroke-width="1.1"/>
-        </g>
+            // Форма чаши розы
+            const baseR = (0.14 + layerT * 0.86) * scale;
+            const flare = 0.25 + 0.75 * Math.sin(v * Math.PI * 0.65);
+            const curlOut = v > 0.65 ? Math.pow((v - 0.65) / 0.35, 2) * 0.24 * scale * layerT : 0;
+            const r = baseR * flare * (0.82 + 0.24 * edgeFold) + curlOut;
 
-        <!-- Центральная роза -->
-        <g transform="translate(200, 198) scale(1.04)">
-          <circle r="44" fill="url(#roseGrad)"/>
-          <path d="M-32 -12 C-28 -36, 12 -42, 30 -18 C40 2, 26 32, -2 36 C-30 34, -40 8, -32 -12 Z" fill="url(#roseInner)" stroke="#dfd8cc" stroke-width="1.2"/>
-          <path d="M-20 -6 C-16 -24, 12 -26, 20 -10 C26 6, 14 22, -4 22 C-20 20, -26 6, -20 -6 Z" fill="#ffffff" stroke="#e3dcd0" stroke-width="1.2"/>
-          <path d="M-10 -2 C-8 -13, 8 -14, 11 -4 C13 6, 4 12, -5 10 C-11 8, -12 2, -10 -2 Z" fill="#f7f4ee" stroke="#dcd4c7" stroke-width="1.1"/>
-        </g>
+            const lx = r * Math.cos(theta);
+            const lz = r * Math.sin(theta);
+            const ly = (v * 0.95 - 0.35 * layerT * v * v + 0.12 * edgeFold * v) * scale * 1.1;
 
-        <!-- Лента -->
-        <rect x="166" y="302" width="68" height="16" rx="6" fill="url(#ribbonGrad)"/>
-        <path d="M192 316 C178 335, 168 348, 162 366 L178 358 C184 342, 192 330, 198 318 Z" fill="#eae4db"/>
-        <path d="M208 316 C222 335, 232 348, 238 366 L222 358 C216 342, 208 330, 202 318 Z" fill="#eae4db"/>
-      </svg>
-    </div>
+            // Нормаль для объёмного освещения
+            let nx = Math.cos(theta) * (0.65 + 0.35 * layerT);
+            let ny = 0.55 - 0.35 * v + 0.25 * (1 - layerT);
+            let nz = Math.sin(theta) * (0.65 + 0.35 * layerT);
+            const nLen = Math.hypot(nx, ny, nz) || 1;
+            nx /= nLen; ny /= nLen; nz /= nLen;
 
-    <h1 class="name">Ангелина</h1>
-  </main>
+            const [rx, ry, rz] = rotatePoint(lx, ly, lz, tiltX, 0, tiltZ);
+            const [rnx, rny, rnz] = rotatePoint(nx, ny, nz, tiltX, 0, tiltZ);
+
+            // Яркость края лепестка чуть выше, сердцевина — чуть глубже
+            const rimBoost = 0.72 + 0.28 * v;
+
+            points.push({
+              x: cx + rx,
+              y: cy + ry,
+              z: cz + rz,
+              nx: rnx,
+              ny: rny,
+              nz: rnz,
+              type: 'rose',
+              tone: rimBoost
+            });
+          }
+        }
+      }
+
+      // Чашелистики под бутоном
+      for (let s = 0; s < 5; s++) {
+        const ang = (s / 5) * Math.PI * 2;
+        for (let t = 0; t <= 10; t++) {
+          const u = t / 10;
+          const r = (0.15 + u * 0.55) * scale;
+          const lx = r * Math.cos(ang);
+          const lz = r * Math.sin(ang);
+          const ly = (-0.05 - u * 0.35) * scale;
+          const [rx, ry, rz] = rotatePoint(lx, ly, lz, tiltX, 0, tiltZ);
+          points.push({
+            x: cx + rx, y: cy + ry, z: cz + rz,
+            nx: Math.cos(ang), ny: -0.3, nz: Math.sin(ang),
+            type: 'leaf', tone: 0.75
+          });
+        }
+      }
+    }
+
+    // Генерация изогнутого стебля
+    function addStem(x0, y0, z0, x2, y2, z2) {
+      const x1 = (x0 + x2) * 0.42;
+      const y1 = (y0 + y2) * 0.52;
+      const z1 = (z0 + z2) * 0.42;
+      const steps = 42;
+
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const mt = 1 - t;
+        const x = mt * mt * x0 + 2 * mt * t * x1 + t * t * x2;
+        const y = mt * mt * y0 + 2 * mt * t * y1 + t * t * y2;
+        const z = mt * mt * z0 + 2 * mt * t * z1 + t * t * z2;
+
+        // Толщина стебля (несколько точек по кругу)
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * Math.PI * 2;
+          const rad = 0.045;
+          points.push({
+            x: x + Math.cos(a) * rad,
+            y,
+            z: z + Math.sin(a) * rad,
+            nx: Math.cos(a),
+            ny: 0.2,
+            nz: Math.sin(a),
+            type: 'stem',
+            tone: 0.85
+          });
+        }
+      }
+    }
+
+    // Генерация 3D-листа
+    function addLeaf(ox, oy, oz, dirAngle, pitch, length) {
+      for (let i = 0; i <= 14; i++) {
+        const u = i / 14;
+        const width = Math.sin(u * Math.PI) * length * 0.38;
+        const droop = -u * u * length * 0.28;
+
+        for (let j = -5; j <= 5; j++) {
+          const v = j / 5;
+          const lx = u * length;
+          const ly = droop + Math.abs(v) * 0.06;
+          const lz = v * width;
+
+          const [rx, ry, rz] = rotatePoint(lx, ly, lz, 0, dirAngle, pitch);
+          points.push({
+            x: ox + rx,
+            y: oy + ry,
+            z: oz + rz,
+            nx: 0,
+            ny: 1,
+            nz: 0.2,
+            type: 'leaf',
+            tone: 0.75 + 0.25 * (1 - Math.abs(v))
+          });
+        }
+      }
+    }
+
+    // Собираем букет из 7 белых роз
+    const bouquet = [
+      { x:  0.00, y:  1.45, z:  0.00, s: 0.82, tx:  0.05, tz:  0.00 }, // центральная
+      { x: -1.15, y:  0.95, z:  0.55, s: 0.76, tx:  0.35, tz:  0.42 },
+      { x:  1.15, y:  0.95, z:  0.55, s: 0.76, tx:  0.35, tz: -0.42 },
+      { x: -1.25, y:  0.80, z: -0.65, s: 0.74, tx: -0.35, tz:  0.45 },
+      { x:  1.25, y:  0.80, z: -0.65, s: 0.74, tx: -0.35, tz: -0.45 },
+      { x:  0.00, y:  0.68, z:  1.22, s: 0.75, tx:  0.55, tz:  0.00 },
+      { x:  0.00, y:  0.85, z: -1.20, s: 0.74, tx: -0.50, tz:  0.00 }
+    ];
+
+    bouquet.forEach((r, idx) => {
+      addRose(r.x, r.y, r.z, r.s, r.tx, r.tz);
+      const bottomSpread = 0.22;
+      addStem(
+        r.x, r.y - 0.15, r.z,
+        -r.x * bottomSpread, -2.55, -r.z * bottomSpread
+      );
+
+      // Листья вокруг букета
+      const ang = (idx / bouquet.length) * Math.PI * 2 + 0.4;
+      addLeaf(r.x * 0.55, -0.35 - (idx % 2) * 0.35, r.z * 0.55, ang, 0.25, 1.15);
+      addLeaf(r.x * 0.40, -1.05 - (idx % 3) * 0.2, r.z * 0.40, ang + 0.7, -0.1, 0.95);
+    });
+
+    // Управление камерой
+    let rotY = 0;
+    let rotX = 0.22;
+    let targetRotX = 0.22;
+    let zoom = 1.0;
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    canvas.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      rotY += dx * 0.008;
+      targetRotX = Math.max(-0.85, Math.min(1.05, targetRotX + dy * 0.006));
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+
+    window.addEventListener('pointerup', () => { dragging = false; });
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      zoom = Math.max(0.6, Math.min(1.65, zoom - e.deltaY * 0.0008));
+    }, { passive: false });
+
+    // Настройка размеров сетки ASCII
+    let cols = 0, rows = 0, cellW = 8, cellH = 12;
+    let zBuf, charBuf, colorBuf;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const minDim = Math.min(window.innerWidth, window.innerHeight);
+      cellH = minDim < 520 ? 9 : 11;
+      cellW = cellH * 0.62;
+      cols = Math.ceil(window.innerWidth / cellW);
+      rows = Math.ceil(window.innerHeight / cellH);
+
+      const total = cols * rows;
+      zBuf = new Float32Array(total);
+      charBuf = new Array(total);
+      colorBuf = new Array(total);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Подбор цвета в стиле белых роз на тёмном фоне
+    function getColor(type, lum) {
+      if (type === 'rose') {
+        if (lum > 0.78) return '#ffffff';
+        if (lum > 0.58) return '#ece8f6';
+        if (lum > 0.38) return '#c2b8d6';
+        if (lum > 0.22) return '#887ba3';
+        return '#54486b';
+      } else {
+        if (lum > 0.72) return '#8ef0b2';
+        if (lum > 0.48) return '#4ec982';
+        if (lum > 0.28) return '#2c8a56';
+        return '#195434';
+      }
+    }
+
+    // Главный цикл рендера
+    let startTime = performance.now();
+
+    function render(now) {
+      const t = (now - startTime) * 0.001;
+
+      if (!dragging) {
+        rotY += 0.0065;
+      }
+      rotX += (targetRotX - rotX) * 0.1;
+
+      const sway = Math.sin(t * 1.4) * 0.035;
+      const breathe = 1 + Math.sin(t * 1.8) * 0.018;
+
+      // Очистка фона
+      ctx.fillStyle = '#0b0312';
+      ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+
+      ctx.font = `bold ${cellH}px "Courier New", Consolas, monospace`;
+      ctx.textBaseline = 'top';
+
+      // Звёзды на фоне
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        const alpha = 0.18 + 0.45 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+        ctx.fillStyle = `rgba(210, 195, 245, ${alpha.toFixed(2)})`;
+        ctx.fillText(s.char, s.x * window.innerWidth, s.y * window.innerHeight);
+      }
+
+      // Сброс Z-буфера
+      zBuf.fill(-1e9);
+      charBuf.fill(null);
+
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX + sway);
+      const sinX = Math.sin(rotX + sway);
+
+      // Источник света (сверху-спереди-слева)
+      const lx = -0.35, ly = 0.72, lz = 0.60;
+
+      const fov = Math.min(window.innerWidth, window.innerHeight) * 0.92 * zoom;
+      const camDist = 6.2;
+      const centerX = window.innerWidth * 0.5;
+      const centerY = window.innerHeight * 0.47;
+
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+
+        const px = p.x * breathe;
+        const py = p.y * breathe;
+        const pz = p.z * breathe;
+
+        // Поворот вокруг Y, затем X
+        const x1 = px * cosY + pz * sinY;
+        const z1 = -px * sinY + pz * cosY;
+        const y2 = py * cosX - z1 * sinX;
+        const z2 = py * sinX + z1 * cosX;
+
+        const depth = camDist - z2;
+        if (depth <= 0.5) continue;
+
+        const invZ = fov / depth;
+        const sx = centerX + x1 * invZ;
+        const sy = centerY - y2 * invZ;
+
+        const col = Math.floor(sx / cellW);
+        const row = Math.floor(sy / cellH);
+        if (col < 0 || col >= cols || row < 0 || row >= rows) continue;
+
+        const idx = row * cols + col;
+        if (z2 > zBuf[idx]) {
+          zBuf[idx] = z2;
+
+          // Поворот нормали для освещения
+          const nx1 = p.nx * cosY + p.nz * sinY;
+          const nz1 = -p.nx * sinY + p.nz * cosY;
+          const ny2 = p.ny * cosX - nz1 * sinX;
+          const nz2 = p.ny * sinX + nz1 * cosX;
+
+          let lum = nx1 * lx + ny2 * ly + nz2 * lz;
+          lum = Math.max(0.08, Math.min(1, (lum * 0.65 + 0.42) * p.tone));
+
+          const charIdx = Math.min(CHARS.length - 1, Math.floor(lum * CHARS.length));
+          charBuf[idx] = CHARS[charIdx];
+          colorBuf[idx] = getColor(p.type, lum);
+        }
+      }
+
+      // Отрисовка ASCII-сетки
+      let lastColor = '';
+      for (let r = 0; r < rows; r++) {
+        const yPos = r * cellH;
+        const rowOffset = r * cols;
+        for (let c = 0; c < cols; c++) {
+          const idx = rowOffset + c;
+          const ch = charBuf[idx];
+          if (!ch) continue;
+          const colr = colorBuf[idx];
+          if (colr !== lastColor) {
+            ctx.fillStyle = colr;
+            lastColor = colr;
+          }
+          ctx.fillText(ch, c * cellW, yPos);
+        }
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  </script>
 </body>
 </html>
