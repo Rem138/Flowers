@@ -92,4 +92,822 @@
       return [x3, y3, z2];
     }
 
-    function pushPoint(x, y, z, nx,
+    function pushPoint(x, y, z, nx, ny, nz, type, ao, delayBase, tint) {
+      const angle = Math.random() * TAU;
+      const spread = 0.6 + Math.random() * 1.8;
+      points.push({
+        x, y, z, nx, ny, nz, type, ao,
+        tint: tint || 0,
+        phase: Math.random() * TAU,
+        delay: Math.max(0, delayBase + Math.random() * 0.25),
+        ox: Math.cos(angle) * spread,
+        oy: -0.9 - Math.random() * 1.4,
+        oz: Math.sin(angle) * spread
+      });
+    }
+
+    // Объёмная роза: спираль лепестков + волнистый край
+    function addDetailedRose(cx, cy, cz, scale, tiltX, tiltZ, paletteName, seedAngle, roseDelay) {
+      const goldenAngle = 2.399963229728653;
+      const petalCount = 30;
+
+      for (let p = 0; p < petalCount; p++) {
+        const t = p / (petalCount - 1);
+        const angle = seedAngle + p * goldenAngle;
+
+        const openAngle = 0.14 + Math.pow(t, 0.85) * 1.02;
+        const petalHeight = (0.48 + t * 0.56) * scale;
+        const petalWidth = (0.34 + t * 0.62) * scale;
+        const radialOffset = (0.04 + Math.pow(t, 1.1) * 0.34) * scale;
+
+        const uSteps = 7;
+        const vSteps = 10;
+
+        for (let iv = 0; iv <= vSteps; iv++) {
+          const v = iv / vSteps;
+          const widthProfile = Math.sin(Math.pow(v, 0.72) * Math.PI);
+
+          for (let iu = -uSteps; iu <= uSteps; iu++) {
+            const u = iu / uSteps;
+
+            const localX = u * petalWidth * widthProfile * 0.55;
+            const cup = (1 - u * u) * 0.18 * scale * Math.sin(v * Math.PI);
+            const curlOut = v > 0.62 ? Math.pow((v - 0.62) / 0.38, 2.2) * (0.14 + 0.22 * t) * scale : 0;
+            // мягкая «рюшечка» на краю лепестка
+            const ruffle = v > 0.72 ? Math.sin(u * 5.5 + p * 1.7) * 0.035 * scale * ((v - 0.72) / 0.28) * (0.4 + t) : 0;
+            const localZ = cup - curlOut + ruffle;
+            const localY = v * petalHeight;
+
+            const cosO = Math.cos(openAngle);
+            const sinO = Math.sin(openAngle);
+            const yTilt = localY * cosO - localZ * sinO;
+            const zTilt = localY * sinO + localZ * cosO + radialOffset;
+
+            const cosA = Math.cos(angle);
+            const sinA = Math.sin(angle);
+            const rx0 = localX * cosA + zTilt * sinA;
+            const rz0 = -localX * sinA + zTilt * cosA;
+            const ry0 = yTilt - 0.25 * scale * (1 - t * 0.5);
+
+            let nx0 = -u * 0.45;
+            let ny0 = 0.55 - 0.35 * v;
+            let nz0 = 0.85;
+            const nLen = Math.hypot(nx0, ny0, nz0) || 1;
+            nx0 /= nLen; ny0 /= nLen; nz0 /= nLen;
+
+            const nyTilt = ny0 * cosO - nz0 * sinO;
+            const nzTilt = ny0 * sinO + nz0 * cosO;
+            const rnx0 = nx0 * cosA + nzTilt * sinA;
+            const rnz0 = -nx0 * sinA + nzTilt * cosA;
+
+            const [fx, fy, fz] = rotate3D(rx0, ry0, rz0, tiltX, 0, tiltZ);
+            const [fnx, fny, fnz] = rotate3D(rnx0, nyTilt, rnz0, tiltX, 0, tiltZ);
+
+            const ao = 0.45 + 0.32 * v + 0.23 * t;
+            // края и внешние лепестки чуть светлее — получается нежный градиент
+            const tint = 0.07 * v + 0.05 * t - 0.035;
+
+            pushPoint(
+              cx + fx, cy + fy, cz + fz,
+              fnx, fny, fnz,
+              paletteName, ao,
+              roseDelay + t * 0.45,
+              tint
+            );
+          }
+        }
+      }
+
+      // Чашелистики
+      for (let s = 0; s < 5; s++) {
+        const ang = (s / 5) * TAU + seedAngle;
+        for (let iv = 0; iv <= 8; iv++) {
+          const v = iv / 8;
+          const r = (0.12 + v * 0.46) * scale;
+          const w = (1 - v) * 0.12 * scale;
+          for (let iu = -1; iu <= 1; iu++) {
+            const lx = r * Math.cos(ang) - iu * w * Math.sin(ang);
+            const lz = r * Math.sin(ang) + iu * w * Math.cos(ang);
+            const ly = (-0.18 - v * 0.32 - v * v * 0.14) * scale;
+            const [fx, fy, fz] = rotate3D(lx, ly, lz, tiltX, 0, tiltZ);
+            pushPoint(
+              cx + fx, cy + fy, cz + fz,
+              Math.cos(ang), -0.35, Math.sin(ang),
+              'leaf', 0.72, roseDelay - 0.15
+            );
+          }
+        }
+      }
+    }
+
+    // Стебель
+    function addStem(x0, y0, z0, x2, y2, z2) {
+      const x1 = (x0 + x2) * 0.36;
+      const y1 = (y0 + y2) * 0.50;
+      const z1 = (z0 + z2) * 0.36;
+      const steps = 46;
+
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const mt = 1 - t;
+        const x = mt * mt * x0 + 2 * mt * t * x1 + t * t * x2;
+        const y = mt * mt * y0 + 2 * mt * t * y1 + t * t * y2;
+        const z = mt * mt * z0 + 2 * mt * t * z1 + t * t * z2;
+
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * TAU;
+          const rad = 0.042;
+          pushPoint(
+            x + Math.cos(a) * rad, y, z + Math.sin(a) * rad,
+            Math.cos(a), 0.15, Math.sin(a),
+            'stem', 0.7 + 0.25 * (1 - t),
+            (1 - t) * 0.55
+          );
+        }
+      }
+    }
+
+    // Лист с прожилкой
+    function addLeaf(ox, oy, oz, yaw, pitch, length, delayBase) {
+      for (let i = 0; i <= 18; i++) {
+        const u = i / 18;
+        const width = Math.sin(Math.pow(u, 0.8) * Math.PI) * length * 0.38;
+        const arch = Math.sin(u * Math.PI) * length * 0.16 - u * u * length * 0.34;
+
+        for (let j = -5; j <= 5; j++) {
+          const v = j / 5;
+          const lx = u * length;
+          const ly = arch + Math.abs(v) * 0.07;
+          const lz = v * width;
+
+          const [fx, fy, fz] = rotate3D(lx, ly, lz, 0, yaw, pitch);
+          const vein = j === 0 ? 0.12 : 0; // светлая средняя жилка
+          pushPoint(
+            ox + fx, oy + fy, oz + fz,
+            -0.15, 0.92, v * 0.35,
+            'leaf', 0.68 + 0.32 * (1 - Math.abs(v) * 0.5),
+            delayBase + u * 0.3,
+            vein
+          );
+        }
+      }
+    }
+
+    // Гипсофила: тонкие веточки с мерцающими цветочками
+    function addGypsophila(cx, cy, cz, delayBase) {
+      for (let s = 0; s < 2; s++) {
+        const a0 = Math.random() * TAU;
+        const len = 0.32 + Math.random() * 0.3;
+        const lift = 0.55 + Math.random() * 0.4;
+        let ex = cx, ey = cy, ez = cz;
+        for (let k = 0; k <= 7; k++) {
+          const t = k / 7;
+          ex = cx + Math.cos(a0) * t * len;
+          ey = cy + t * len * lift;
+          ez = cz + Math.sin(a0) * t * len;
+          pushPoint(ex, ey, ez, 0, 1, 0.3, 'stem', 0.9, delayBase);
+        }
+        for (let k = 0; k < 10; k++) {
+          const a = Math.random() * TAU;
+          const r = 0.03 + Math.random() * 0.11;
+          pushPoint(
+            ex + Math.cos(a) * r, ey + (Math.random() - 0.3) * 0.12, ez + Math.sin(a) * r,
+            0, 1, 0.5, 'gypso', 0.95, delayBase
+          );
+        }
+      }
+    }
+
+    // ------------------------------------------------------------------
+    //  Обёртка-конус, лента и бант
+    // ------------------------------------------------------------------
+    const WRAP_TOP = -0.9;
+    const WRAP_BOT = -2.82;
+
+    function coneR(y) {
+      return 0.14 + (y - WRAP_BOT) / (WRAP_TOP - WRAP_BOT) * 0.98;
+    }
+
+    function addWrap() {
+      const A = 150, V = 40;
+      for (let iv = 0; iv <= V; iv++) {
+        const v = iv / V;
+        for (let ia = 0; ia < A; ia++) {
+          const a = (ia / A) * TAU;
+          // верхний край: сзади выше, спереди ниже + лёгкая волна
+          const yTop = WRAP_TOP + 0.14 * (0.5 - 0.5 * Math.sin(a)) + 0.045 * Math.sin(a * 8);
+          const y = WRAP_BOT + v * (yTop - WRAP_BOT);
+          const pleat = Math.sin(a * 8 + y * 2);
+          const R = coneR(y) + 0.06 * Math.pow(v, 6) + 0.03 * pleat * v;
+          const ao = 0.58 + 0.30 * (0.5 + 0.5 * pleat) + 0.1 * v;
+
+          pushPoint(
+            Math.cos(a) * R, y, Math.sin(a) * R,
+            Math.cos(a), 0.35, Math.sin(a),
+            'paper', ao,
+            0.2 + v * 0.5,
+            0.03 * pleat
+          );
+        }
+      }
+    }
+
+    function addBow(yc, delay) {
+      // кольцо ленты вокруг конуса
+      for (let ring = 0; ring < 5; ring++) {
+        const y = yc + (ring - 2) * 0.045;
+        const r = coneR(y) + 0.03;
+        for (let i = 0; i < 100; i++) {
+          const a = (i / 100) * TAU;
+          pushPoint(
+            Math.cos(a) * r, y, Math.sin(a) * r,
+            Math.cos(a), 0.2, Math.sin(a),
+            'satin', 0.9, delay
+          );
+        }
+      }
+
+      // две петли банта
+      for (const side of [-1, 1]) {
+        const ang = side * 0.38;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const cxl = side * 0.27;
+        for (let rr = 0.5; rr <= 1.001; rr += 0.1) {
+          for (let i = 0; i < 46; i++) {
+            const a = (i / 46) * TAU;
+            const ex = Math.cos(a) * rr * 0.27;
+            const ey = Math.sin(a) * rr * 0.16;
+            const x = cxl + ex * ca - ey * sa * side;
+            const y = yc + 0.02 + ex * sa * side + ey * ca;
+            const R = coneR(y);
+            const z = Math.sqrt(Math.max(0.04, R * R - x * x)) + 0.05 + 0.05 * Math.sin(a * 2) * rr;
+            pushPoint(
+              x, y, z,
+              0, 0.15, 1,
+              'satin', 0.7 + 0.35 * rr, delay + 0.1,
+              0.06 * Math.sin(a * 2)
+            );
+          }
+        }
+      }
+
+      // узелок
+      for (let i = 0; i < 90; i++) {
+        const a = Math.random() * TAU;
+        const b = Math.acos(2 * Math.random() - 1);
+        const nx = Math.sin(b) * Math.cos(a);
+        const ny = Math.cos(b);
+        const nz = Math.sin(b) * Math.sin(a);
+        const R = coneR(yc);
+        pushPoint(
+          nx * 0.075, yc + 0.02 + ny * 0.075, R + 0.07 + Math.abs(nz) * 0.05,
+          nx, ny, Math.abs(nz) + 0.3,
+          'satin', 0.95, delay + 0.12
+        );
+      }
+
+      // хвостики
+      for (const side of [-1, 1]) {
+        for (let i = 0; i <= 20; i++) {
+          const t = i / 20;
+          const x0 = side * (0.04 + t * 0.2 + Math.sin(t * 3) * 0.03);
+          const y = yc - 0.05 - t * 0.55;
+          const R = coneR(y);
+          for (let w = -3; w <= 3; w++) {
+            const x = x0 + w * (0.01 + t * 0.004);
+            const z = Math.sqrt(Math.max(0.03, R * R - x * x)) + 0.045;
+            pushPoint(
+              x, y - Math.abs(w) * 0.004 * side * 0, z,
+              0, 0.2, 1,
+              'satin', 0.85 - t * 0.2, delay + 0.2 + t * 0.25,
+              0.05 * Math.cos(w * 0.8)
+            );
+          }
+        }
+      }
+    }
+
+    // ------------------------------------------------------------------
+    //  Сборка букета
+    // ------------------------------------------------------------------
+    const bouquet = [
+      // Центральная главная роза
+      { x:  0.00, y:  1.62, z:  0.00, s: 0.88, tx:  0.04, tz:  0.00, color: 'ivory'    },
+      // Средний ярус
+      { x: -1.05, y:  1.15, z:  0.62, s: 0.78, tx:  0.32, tz:  0.38, color: 'pearl'   },
+      { x:  1.05, y:  1.15, z:  0.62, s: 0.78, tx:  0.32, tz: -0.38, color: 'snow'   },
+      { x: -1.05, y:  1.12, z: -0.68, s: 0.76, tx: -0.34, tz:  0.38, color: 'ivory' },
+      { x:  1.05, y:  1.12, z: -0.68, s: 0.76, tx: -0.34, tz: -0.38, color: 'pearl'   },
+      // Внешний нижний ярус
+      { x:  0.00, y:  0.76, z:  1.32, s: 0.77, tx:  0.58, tz:  0.00, color: 'snow'   },
+      { x:  0.00, y:  0.84, z: -1.30, s: 0.75, tx: -0.56, tz:  0.00, color: 'pearl'   },
+      { x: -1.52, y:  0.58, z: -0.02, s: 0.72, tx:  0.04, tz:  0.62, color: 'ivory'   },
+      { x:  1.52, y:  0.58, z: -0.02, s: 0.72, tx:  0.04, tz: -0.62, color: 'pearl'   }
+    ];
+
+    bouquet.forEach((r, idx) => {
+      const roseDelay = 0.45 + idx * 0.08;
+      addDetailedRose(r.x, r.y, r.z, r.s, r.tx, r.tz, r.color, idx * 1.1, roseDelay);
+      addStem(r.x, r.y - 0.25, r.z, -r.x * 0.16, -2.75, -r.z * 0.16);
+
+      const ang = (idx / bouquet.length) * TAU + 0.35;
+      addLeaf(r.x * 0.62, 0.05 - (idx % 2) * 0.32, r.z * 0.62, ang, 0.18, 1.25, 0.35 + idx * 0.04);
+      addLeaf(r.x * 0.42, -0.75 - (idx % 3) * 0.22, r.z * 0.42, ang + 0.55, -0.12, 1.05, 0.25 + idx * 0.04);
+
+      if (idx > 0) {
+        addGypsophila(r.x * 0.75, r.y + 0.32, r.z * 0.75, 1.05 + idx * 0.05);
+        addGypsophila(r.x * 0.9, r.y + 0.12, r.z * 0.9, 1.15 + idx * 0.04);
+      }
+    });
+
+    addWrap();
+    addBow(-1.5, 0.5);
+
+    // ------------------------------------------------------------------
+    //  Управление
+    // ------------------------------------------------------------------
+    let rotY = -1.6;
+    let rotX = 0.26;
+    let targetRotX = 0.26;
+    let zoom = 1.0;
+    let dragging = false;
+    let lastX = 0, lastY = 0, dragDist = 0;
+
+    canvas.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      dragDist = 0;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      dragDist += Math.abs(dx) + Math.abs(dy);
+      rotY += dx * 0.008;
+      targetRotX = Math.max(-0.85, Math.min(1.15, targetRotX + dy * 0.006));
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (dragging && dragDist < 8) burst(e.clientX, e.clientY);
+      dragging = false;
+    });
+    window.addEventListener('pointercancel', () => { dragging = false; });
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      zoom = Math.max(0.6, Math.min(1.75, zoom - e.deltaY * 0.0008));
+    }, { passive: false });
+
+    // ------------------------------------------------------------------
+    //  Фон: аврора, боке, звёзды, падающие лепестки, искры
+    // ------------------------------------------------------------------
+    const STAR_COLORS = ['255,255,255', '255,246,232', '235,240,255'];
+    const stars = [];
+    for (let i = 0; i < 130; i++) {
+      stars.push({
+        x: Math.random(),
+        y: Math.random(),
+        phase: Math.random() * TAU,
+        speed: 0.7 + Math.random() * 1.9,
+        c: STAR_COLORS[Math.floor(Math.random() * STAR_COLORS.length)],
+        char: Math.random() > 0.78 ? '+' : (Math.random() > 0.4 ? '.' : '·')
+      });
+    }
+
+    const auroras = [
+      { c: '255,110,170', p: 0.0, s: 0.62 },
+      { c: '140,110,255', p: 2.1, s: 0.70 },
+      { c: '255,170,120', p: 4.2, s: 0.55 }
+    ];
+
+    const bokeh = [];
+    const BOKEH_COLORS = ['255,255,255', '255,240,220', '230,235,255'];
+    for (let i = 0; i < 16; i++) {
+      bokeh.push({
+        x: Math.random(),
+        y: Math.random(),
+        r: 8 + Math.random() * 34,
+        v: 0.004 + Math.random() * 0.012,
+        ph: Math.random() * TAU,
+        c: BOKEH_COLORS[Math.floor(Math.random() * BOKEH_COLORS.length)]
+      });
+    }
+
+    const PETAL_COLORS = ['255,255,255', '252,246,240', '245,240,250', '255,236,240'];
+    const petals = [];
+
+    function makePetal(x, y, isBurst) {
+      const c = PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)];
+      const p = {
+        x, y,
+        size: (4 + Math.random() * 7) * Math.max(0.75, Math.min(1.5, Math.min(window.innerWidth, window.innerHeight) / 700)),
+        vy: 18 + Math.random() * 34,
+        vx: 0,
+        sway: 14 + Math.random() * 34,
+        swayF: 0.5 + Math.random() * 1.1,
+        ph: Math.random() * TAU,
+        rot: Math.random() * TAU,
+        vr: (Math.random() - 0.5) * 1.8,
+        flip: Math.random() * TAU,
+        vf: 1.2 + Math.random() * 2.2,
+        depth: Math.random(),
+        c,
+        alpha: 0.45 + Math.random() * 0.45,
+        burst: !!isBurst,
+        life: 0
+      };
+      if (isBurst) {
+        const a = Math.random() * TAU;
+        const sp = 90 + Math.random() * 300;
+        p.vx = Math.cos(a) * sp;
+        p.vy = Math.sin(a) * sp - 120;
+        p.life = 1.6 + Math.random() * 1.4;
+        p.depth = 1;
+        p.alpha = 0.9;
+      }
+      return p;
+    }
+
+    function initPetals() {
+      petals.length = 0;
+      const n = window.innerWidth < 560 ? 22 : 38;
+      for (let i = 0; i < n; i++) {
+        petals.push(makePetal(Math.random() * window.innerWidth, Math.random() * window.innerHeight, false));
+      }
+    }
+
+    function burst(x, y) {
+      for (let i = 0; i < 26; i++) petals.push(makePetal(x, y, true));
+      // страховка от разрастания массива
+      if (petals.length > 260) petals.splice(0, petals.length - 260);
+    }
+
+    function updatePetals(dt, t, w, h) {
+      for (let i = petals.length - 1; i >= 0; i--) {
+        const p = petals[i];
+        if (p.burst) {
+          p.life -= dt;
+          if (p.life <= 0) { petals.splice(i, 1); continue; }
+          p.vx *= Math.pow(0.35, dt);
+          p.vy = p.vy * Math.pow(0.5, dt) + 70 * dt;
+          p.x += (p.vx + Math.sin(t * p.swayF + p.ph) * 12) * dt;
+          p.y += p.vy * dt;
+        } else {
+          p.x += Math.cos(t * p.swayF + p.ph) * p.sway * dt;
+          p.y += p.vy * dt;
+          if (p.y > h + 20) {
+            p.y = -20;
+            p.x = Math.random() * w;
+          }
+          if (p.x < -30) p.x = w + 20;
+          if (p.x > w + 30) p.x = -20;
+        }
+        p.rot += p.vr * dt;
+        p.flip += p.vf * dt;
+      }
+    }
+
+    function drawPetal(p) {
+      const s = p.size;
+      let a = p.alpha * (0.55 + 0.45 * p.depth);
+      if (p.burst) a *= Math.min(1, p.life * 1.4);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.scale(1, 0.3 + 0.7 * Math.abs(Math.cos(p.flip)));
+      ctx.beginPath();
+      ctx.moveTo(-s, 0);
+      ctx.bezierCurveTo(-s * 0.4, -s * 0.95, s * 0.8, -s * 0.7, s, 0);
+      ctx.bezierCurveTo(s * 0.8, s * 0.7, -s * 0.4, s * 0.95, -s, 0);
+      ctx.fillStyle = `rgba(${p.c},${a.toFixed(2)})`;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const sparkles = [];
+    const SPARK_COLORS = ['255,255,255', '255,238,200', '230,236,255'];
+    for (let i = 0; i < 20; i++) {
+      sparkles.push({
+        a: Math.random() * TAU,
+        rad: 0.26 + Math.random() * 0.4,
+        yo: -0.5 + Math.random() * 1.0,
+        sp: (0.07 + Math.random() * 0.2) * (Math.random() > 0.5 ? 1 : -1),
+        ph: Math.random() * TAU,
+        sz: 4 + Math.random() * 8,
+        c: SPARK_COLORS[Math.floor(Math.random() * SPARK_COLORS.length)]
+      });
+    }
+
+    function drawSparkle(x, y, s, c, alpha) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - s);
+      ctx.quadraticCurveTo(x, y, x + s, y);
+      ctx.quadraticCurveTo(x, y, x, y + s);
+      ctx.quadraticCurveTo(x, y, x - s, y);
+      ctx.quadraticCurveTo(x, y, x, y - s);
+      ctx.fillStyle = `rgba(${c},${alpha.toFixed(2)})`;
+      ctx.fill();
+    }
+
+    let shoot = null;
+    let nextShoot = 3.5;
+
+    // ------------------------------------------------------------------
+    //  ASCII-сетка
+    // ------------------------------------------------------------------
+    let cols = 0, rows = 0, cellW = 5, cellH = 8;
+    let zBuf, charBuf, colorBuf;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const minDim = Math.min(window.innerWidth, window.innerHeight);
+      cellH = Math.max(8, Math.min(13, minDim / 80));
+      cellW = cellH * 0.62;
+      cols = Math.ceil(window.innerWidth / cellW);
+      rows = Math.ceil(window.innerHeight / cellH);
+
+      const total = cols * rows;
+      zBuf = new Float32Array(total);
+      charBuf = new Array(total);
+      colorBuf = new Array(total);
+      initPetals();
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+
+    function pickColor(type, lum) {
+      const pal = PALETTES[type];
+      const idx = Math.max(0, Math.min(pal.length - 1, Math.floor(lum * pal.length)));
+      return pal[idx];
+    }
+
+    const startTime = performance.now();
+    const INTRO_POINT_DUR = 1.25;
+    let lastT = 0;
+
+    function render(now) {
+      const t = (now - startTime) * 0.001;
+      const dt = Math.min(0.05, Math.max(0.001, t - lastT));
+      lastT = t;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const minDim = Math.min(w, h);
+
+      // вращение
+      const introSpinBoost = t < 2.8 ? Math.pow(1 - t / 2.8, 2) * 1.9 : 0;
+      if (!dragging) rotY += (0.34 + introSpinBoost) * dt;
+      rotX += (targetRotX - rotX) * (1 - Math.pow(0.9, dt * 60));
+
+      const sway = Math.sin(t * 1.3) * 0.03;
+      const breathe = 1 + Math.sin(t * 1.7) * 0.015;
+      const introZoom = t < 2.6 ? 0.86 + 0.14 * (1 - Math.pow(1 - t / 2.6, 3)) : 1;
+      const bob = Math.sin(t * 0.9) * h * 0.005;
+
+      // ---------- Фон: чёрный с мягким светом ----------
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, w, h);
+
+      const pulse = 0.5 + 0.5 * Math.sin(t * 1.1);
+      const hx = w * 0.5, hy = h * 0.44 + bob;
+
+      // луч прожектора сверху
+      const beamW = minDim * (0.55 + 0.03 * pulse);
+      const beam = ctx.createLinearGradient(0, 0, 0, h * 0.95);
+      beam.addColorStop(0, 'rgba(255,248,235,0.20)');
+      beam.addColorStop(0.6, 'rgba(255,248,235,0.06)');
+      beam.addColorStop(1, 'rgba(255,248,235,0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(hx - minDim * 0.05, 0);
+      ctx.lineTo(hx + minDim * 0.05, 0);
+      ctx.lineTo(hx + beamW, h);
+      ctx.lineTo(hx - beamW, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // тёплое мягкое гало за цветами
+      ctx.globalCompositeOperation = 'lighter';
+      const hr = minDim * (0.66 + 0.04 * pulse);
+      const halo = ctx.createRadialGradient(hx, hy, 0, hx, hy, hr);
+      halo.addColorStop(0, `rgba(255,240,225,${(0.20 + 0.06 * pulse).toFixed(3)})`);
+      halo.addColorStop(0.5, 'rgba(255,225,205,0.07)');
+      halo.addColorStop(1, 'rgba(255,225,205,0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, w, h);
+
+      // световое пятно на полу
+      const fy = h * 0.93;
+      const floor = ctx.createRadialGradient(hx, fy, 0, hx, fy, minDim * 0.5);
+      floor.addColorStop(0, 'rgba(255,235,215,0.16)');
+      floor.addColorStop(1, 'rgba(255,235,215,0)');
+      ctx.save();
+      ctx.translate(0, fy);
+      ctx.scale(1, 0.22);
+      ctx.translate(0, -fy);
+      ctx.fillStyle = floor;
+      ctx.fillRect(0, 0, w, h * 6);
+      ctx.restore();
+      ctx.globalCompositeOperation = 'source-over';
+
+      // боке
+      for (const b of bokeh) {
+        b.y -= b.v * dt;
+        if (b.y < -0.1) { b.y = 1.1; b.x = Math.random(); }
+        const bx = (b.x + Math.sin(t * 0.2 + b.ph) * 0.02) * w;
+        const by = b.y * h;
+        const ba = 0.035 + 0.025 * Math.sin(t * 0.8 + b.ph);
+        ctx.beginPath();
+        ctx.arc(bx, by, b.r, 0, TAU);
+        ctx.fillStyle = `rgba(${b.c},${ba.toFixed(3)})`;
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = `rgba(${b.c},${(ba * 1.8).toFixed(3)})`;
+        ctx.stroke();
+      }
+
+      ctx.font = `bold ${cellH}px "Courier New", Consolas, monospace`;
+      ctx.textBaseline = 'top';
+
+      // звёзды
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        const alpha = 0.14 + 0.55 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+        ctx.fillStyle = `rgba(${s.c},${alpha.toFixed(2)})`;
+        ctx.fillText(s.char, s.x * w, s.y * h);
+      }
+
+      // падающая звезда
+      if (!shoot && t > nextShoot) {
+        shoot = {
+          x: w * rand(0.45, 1.0), y: h * rand(0.02, 0.3),
+          vx: -w * rand(0.45, 0.75), vy: h * rand(0.2, 0.4),
+          life: 0
+        };
+      }
+      if (shoot) {
+        shoot.life += dt / 1.1;
+        shoot.x += shoot.vx * dt;
+        shoot.y += shoot.vy * dt;
+        const fade = Math.sin(Math.min(1, shoot.life) * Math.PI);
+        for (let k = 0; k < 14; k++) {
+          const f = k * 0.018;
+          ctx.fillStyle = `rgba(255,240,250,${(fade * (1 - k / 14) * 0.9).toFixed(2)})`;
+          ctx.fillText(k === 0 ? '*' : '.', shoot.x - shoot.vx * f, shoot.y - shoot.vy * f);
+        }
+        if (shoot.life >= 1) { shoot = null; nextShoot = t + rand(6, 12); }
+      }
+
+      // дальние лепестки (за букетом)
+      updatePetals(dt, t, w, h);
+      for (const p of petals) if (!p.burst && p.depth < 0.45) drawPetal(p);
+
+      // ---------- Букет ----------
+      zBuf.fill(-1e9);
+      charBuf.fill(null);
+
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX + sway), sinX = Math.sin(rotX + sway);
+
+      const lx1 = -0.38, ly1 = 0.70, lz1 = 0.60;
+      const lx2 =  0.65, ly2 = 0.35, lz2 = -0.66;
+      const lx3 = -0.70, ly3 = 0.20, lz3 = -0.50; // розовая контровая подсветка
+
+      const fov = minDim * 1.0 * zoom * introZoom;
+      const camDist = 6.8;
+      const centerX = w * 0.5;
+      const centerY = h * 0.50 + bob;
+
+      const isIntroActive = t < 3.4;
+
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+
+        let px = p.x * breathe;
+        let py = p.y * breathe;
+        let pz = p.z * breathe;
+        let appearFade = 1;
+
+        if (isIntroActive) {
+          const localT = (t - p.delay) / INTRO_POINT_DUR;
+          if (localT <= 0) continue;
+          if (localT < 1) {
+            const inv = 1 - localT;
+            const ease = inv * inv * inv;
+            const swirl = ease * 1.4;
+            const cs = Math.cos(swirl), ss = Math.sin(swirl);
+            const sx = px + p.ox * ease;
+            const sz = pz + p.oz * ease;
+            px = sx * cs - sz * ss;
+            pz = sx * ss + sz * cs;
+            py = py + p.oy * ease;
+            appearFade = Math.min(1, localT * 1.6);
+          }
+        }
+
+        const x1 = px * cosY + pz * sinY;
+        const z1 = -px * sinY + pz * cosY;
+        const y2 = py * cosX - z1 * sinX;
+        const z2 = py * sinX + z1 * cosX;
+
+        const depth = camDist - z2;
+        if (depth <= 0.5) continue;
+
+        const invZ = fov / depth;
+        const sx = centerX + x1 * invZ;
+        const sy = centerY - y2 * invZ;
+
+        const col = Math.floor(sx / cellW);
+        const row = Math.floor(sy / cellH);
+        if (col < 0 || col >= cols || row < 0 || row >= rows) continue;
+
+        const idx = row * cols + col;
+        if (z2 > zBuf[idx]) {
+          zBuf[idx] = z2;
+
+          const nx1 = p.nx * cosY + p.nz * sinY;
+          const nz1 = -p.nx * sinY + p.nz * cosY;
+          const ny2 = p.ny * cosX - nz1 * sinX;
+          const nz2 = p.ny * sinX + nz1 * cosX;
+
+          const diff1 = Math.max(0, nx1 * lx1 + ny2 * ly1 + nz2 * lz1);
+          const diff2 = Math.max(0, nx1 * lx2 + ny2 * ly2 + nz2 * lz2) * 0.45;
+          const rim   = Math.max(0, nx1 * lx3 + ny2 * ly3 + nz2 * lz3) * 0.22;
+          const spec = Math.pow(diff1, 5) * 0.32;
+
+          let lum = (0.34 + diff1 * 0.72 + diff2 + rim + spec) * (0.55 + 0.45 * p.ao) * appearFade;
+          lum = Math.max(0.05, Math.min(0.999, lum));
+
+          if (p.type === 'gypso') {
+            // мерцающие цветочки гипсофилы
+            const tw = 0.5 + 0.5 * Math.sin(t * 2.6 + p.phase * 3);
+            charBuf[idx] = tw > 0.78 ? '*' : (tw > 0.35 ? '+' : '·');
+            colorBuf[idx] = pickColor('gypso', 0.25 + tw * 0.75);
+          } else {
+            charBuf[idx] = CHARS[Math.floor(lum * CHARS.length)];
+            colorBuf[idx] = pickColor(p.type, lum + p.tint);
+          }
+        }
+      }
+
+      let lastColor = '';
+      for (let r = 0; r < rows; r++) {
+        const yPos = r * cellH;
+        const rowOffset = r * cols;
+        for (let c = 0; c < cols; c++) {
+          const idx = rowOffset + c;
+          const ch = charBuf[idx];
+          if (!ch) continue;
+          const colr = colorBuf[idx];
+          if (colr !== lastColor) {
+            ctx.fillStyle = colr;
+            lastColor = colr;
+          }
+          ctx.fillText(ch, c * cellW, yPos);
+        }
+      }
+
+      // ---------- Передний план ----------
+      for (const p of petals) if (p.burst || p.depth >= 0.45) drawPetal(p);
+
+      // искры
+      ctx.shadowBlur = 10;
+      for (const s of sparkles) {
+        const tw = Math.pow(Math.max(0, Math.sin(t * 1.8 + s.ph)), 3);
+        if (tw < 0.02) continue;
+        const sx = centerX + Math.cos(s.a + t * s.sp) * s.rad * minDim * 0.95;
+        const sy = centerY + s.yo * minDim * 0.8 + Math.sin(t * 0.7 + s.ph) * 8;
+        ctx.shadowColor = `rgba(${s.c},0.9)`;
+        drawSparkle(sx, sy, s.sz * (0.5 + 0.7 * tw), s.c, 0.25 + 0.75 * tw);
+      }
+      ctx.shadowBlur = 0;
+
+      // нежный туман снизу
+      const mist = ctx.createLinearGradient(0, h * 0.72, 0, h);
+      mist.addColorStop(0, 'rgba(255,240,225,0)');
+      mist.addColorStop(1, 'rgba(255,240,225,0.05)');
+      ctx.fillStyle = mist;
+      ctx.fillRect(0, h * 0.72, w, h * 0.28);
+
+      // виньетка
+      const vg = ctx.createRadialGradient(w * 0.5, h * 0.5, minDim * 0.45, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(0,0,0,0.6)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, w, h);
+
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
